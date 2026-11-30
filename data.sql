@@ -1,1 +1,10 @@
 -- Add sample data for the database tables that you create in this file
+INSERT INTO User (name, email, password, join_date, bio, profile_photo, steam_wallet, friends)
+VALUES
+    ('Alex Johnson',   'alex.johnson@example.com',   'password', CURRENT_DATE, 'Big fan of RPGs and open-world games.',  NULL, 0, 3),
+    ('Maria Garcia',   'maria.garcia@example.com',   'password', CURRENT_DATE, 'Indie game collector.',                  NULL, 0, 5),
+    ('Liam O''Connor', 'liam.oconnor@example.com',   'password', CURRENT_DATE, 'Competitive FPS player.',                NULL, 0, 2),
+    ('Priya Patel',    'priya.patel@example.com',    'password', CURRENT_DATE, 'Puzzle and strategy games all day.',     NULL, 0, 4),
+    ('Noah Kim',       'noah.kim@example.com',       'password', CURRENT_DATE, 'Speedrunner in my spare time.',          NULL, 0, 1),
+    ('Sofia Rossi',    'sofia.rossi@example.com',    'password', CURRENT_DATE, 'Cozy games and farming sims.',           NULL, 0, 6),
+    ('Ethan Brown',    'ethan.brown@example.com',    'password', CURRENT_DATE, 'Just here for the Steam sales.',         NULL, 0, 0);

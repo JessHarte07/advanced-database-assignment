@@ -17,12 +17,66 @@ CREATE TABLE User (
     friends       INT           NOT NULL DEFAULT 0
 );
 
-INSERT INTO User (name, email, password, join_date, bio, profile_photo, steam_wallet, friends)
-VALUES
-    ('Alex Johnson',   'alex.johnson@example.com',   'password', CURRENT_DATE, 'Big fan of RPGs and open-world games.',  NULL, 0, 3),
-    ('Maria Garcia',   'maria.garcia@example.com',   'password', CURRENT_DATE, 'Indie game collector.',                  NULL, 0, 5),
-    ('Liam O''Connor', 'liam.oconnor@example.com',   'password', CURRENT_DATE, 'Competitive FPS player.',                NULL, 0, 2),
-    ('Priya Patel',    'priya.patel@example.com',    'password', CURRENT_DATE, 'Puzzle and strategy games all day.',     NULL, 0, 4),
-    ('Noah Kim',       'noah.kim@example.com',       'password', CURRENT_DATE, 'Speedrunner in my spare time.',          NULL, 0, 1),
-    ('Sofia Rossi',    'sofia.rossi@example.com',    'password', CURRENT_DATE, 'Cozy games and farming sims.',           NULL, 0, 6),
-    ('Ethan Brown',    'ethan.brown@example.com',    'password', CURRENT_DATE, 'Just here for the Steam sales.',         NULL, 0, 0);
+CREATE TABLE friendship (
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    requested_id      INT NOT NULL,
+    receiving_user_id INT NOT NULL,
+    status            ENUM('Pending','Accepted','Denied') NOT NULL,
+    created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (requested_id)      REFERENCES user(id),
+    FOREIGN KEY (receiving_user_id) REFERENCES user(id)
+);
+
+CREATE TABLE user_library (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    game_id       BIGINT UNSIGNED NOT NULL,
+    user_id       INT NOT NULL,
+    price         DECIMAL(6,2) UNSIGNED,
+    purchase_date DATE,
+    session_start DATETIME,
+    session_end   DATETIME,
+    CONSTRAINT fk_user_library_game FOREIGN KEY (game_id) REFERENCES game(id),
+    CONSTRAINT fk_user_library_user FOREIGN KEY (user_id) REFERENCES `user`(id)
+);
+
+
+CREATE TABLE review (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT NOT NULL,
+    game_id     BIGINT UNSIGNED NOT NULL,
+    recommended BOOLEAN NOT NULL,
+    text        TEXT,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT fk_review_game FOREIGN KEY (game_id) REFERENCES game(id)
+);
+
+CREATE TABLE review_comment (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT NOT NULL,
+    review_id  INT NOT NULL,
+    text       VARCHAR(1000),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_review_comment_user   FOREIGN KEY (user_id)   REFERENCES `user`(id),
+    CONSTRAINT fk_review_comment_review FOREIGN KEY (review_id) REFERENCES review(id)
+);
+
+CREATE TABLE review_helpful_vote (
+    id        INT AUTO_INCREMENT PRIMARY KEY,
+    user_id   INT NOT NULL,
+    review_id INT NOT NULL,
+    helpful   BOOLEAN NOT NULL,
+    UNIQUE (user_id, review_id),
+    CONSTRAINT fk_helpful_vote_user   FOREIGN KEY (user_id)   REFERENCES `user`(id),
+    CONSTRAINT fk_helpful_vote_review FOREIGN KEY (review_id) REFERENCES review(id)
+);
+
+CREATE TABLE wishlist (
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    user_id           INT NOT NULL,
+    game_id           BIGINT UNSIGNED NOT NULL,
+    price             DECIMAL(6,2) UNSIGNED,
+    preference_number INT,
+    CONSTRAINT fk_wishlist_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT fk_wishlist_game FOREIGN KEY (game_id) REFERENCES game(id)
+);
