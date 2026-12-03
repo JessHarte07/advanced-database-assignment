@@ -5,15 +5,15 @@
 -- You are NOT required to add the schema for the tables provided to you in the
 -- starting database.
 
-CREATE TABLE User (
-    UniqueID      INT AUTO_INCREMENT PRIMARY KEY,
+CREATE TABLE user (
+    id      INT AUTO_INCREMENT PRIMARY KEY,
     name          VARCHAR(100)  NOT NULL,
     email         VARCHAR(255)  NOT NULL UNIQUE,
     password      VARCHAR(255)  NOT NULL,
     join_date     DATE          NOT NULL,
     bio           VARCHAR(500),
     profile_photo VARCHAR(255),
-    steam_wallet  DECIMAL(10,2) NOT NULL DEFAULT 0,
+    wallet_balance  DECIMAL(10,2) NOT NULL DEFAULT 0,
     friends       INT           NOT NULL DEFAULT 0
 );
 
@@ -80,3 +80,15 @@ CREATE TABLE wishlist (
     CONSTRAINT fk_wishlist_user FOREIGN KEY (user_id) REFERENCES `user`(id),
     CONSTRAINT fk_wishlist_game FOREIGN KEY (game_id) REFERENCES game(id)
 );
+
+CREATE TABLE purchase (
+    purchase_id   INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT NOT NULL,
+    game_id       BIGINT UNSIGNED NOT NULL,
+    price_paid    DECIMAL(10,2) NOT NULL,
+    purchase_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES `user`(id),
+    FOREIGN KEY (game_id) REFERENCES game(id)
+);
+
+ALTER TABLE `user` ADD CONSTRAINT wallet_nonnegative CHECK (wallet_balance >= 0);

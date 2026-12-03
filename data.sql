@@ -1,5 +1,5 @@
 -- Add sample data for the database tables that you create in this file
-INSERT INTO User (name, email, password, join_date, bio, profile_photo, steam_wallet, friends)
+INSERT INTO User (name, email, password, join_date, bio, profile_photo, wallet_balance, friends)
 VALUES
     ('Alex Johnson',   'alex.johnson@example.com',   'password', CURRENT_DATE, 'Big fan of RPGs and open-world games.',  NULL, 0, 3),
     ('Maria Garcia',   'maria.garcia@example.com',   'password', CURRENT_DATE, 'Indie game collector.',                  NULL, 0, 5),

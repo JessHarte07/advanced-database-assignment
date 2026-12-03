@@ -2,7 +2,7 @@
 -- Add any stored procedures, triggers, or views as needed here
 start TRANSACTION;
 
-select u.steam_wallet, g.price,
+select u.wallet_balance, g.price,
 
 into @balance, @price
 from user u
@@ -16,9 +16,9 @@ where u.id = :user_id
 FOR UPDATE;
 
 UPDATE user
-SET steam_wallet = steam_wallet - @price
+SET wallet_balance = wallet_balance - @price
 WHERE id = :user_id
-  AND steam_wallet >= @price;
+  AND  wallet_balance >= @price;
 
 INSERT INTO purchases (user_id, game_id, price_paid)
 VALUES (:user_id, :game_id, @price);
