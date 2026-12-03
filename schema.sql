@@ -91,4 +91,8 @@ CREATE TABLE purchase (
     FOREIGN KEY (game_id) REFERENCES game(id)
 );
 
-ALTER TABLE `user` ADD CONSTRAINT wallet_nonnegative CHECK (wallet_balance >= 0);
+ALTER TABLE `user` ADD CONSTRAINT wallet_nonnegative CHECK (wallet_balance >= 0); --cant go below 0--
+ALTER TABLE user_library ADD COLUMN total_playtime_minutes INT UNSIGNED NOT NULL DEFAULT 0; --add like a minujte section--
+
+ALTER TABLE user_library ADD CONSTRAINT uq_library_user_game  UNIQUE (user_id, game_id);--blocks duplicate info if a game is started on two diff device at same time--
+ALTER TABLE wishlist     ADD CONSTRAINT uq_wishlist_user_game UNIQUE (user_id, game_id);

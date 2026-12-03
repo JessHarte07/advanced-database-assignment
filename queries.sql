@@ -45,3 +45,121 @@ JOIN game g ON g.id = p.game_id
 WHERE p.user_id = 1
 ORDER BY p.purchase_date DESC;
 --end test--
+
+CREATE PROCEDURE start_playing(IN p_user_id INT, IN p_game_id BIGINT UNSIGNED) --my start playing procd=edure--
+BEGIN
+    DECLARE v_owned INT;
+    DECLARE v_active INT;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SELECT COUNT(*) INTO v_owned
+    FROM user_library
+    WHERE user_id = p_user_id AND game_id = p_game_id
+    FOR UPDATE;
+
+    SELECT COUNT(*) INTO v_active
+    FROM user_library
+    WHERE user_id = p_user_id AND session_start IS NOT NULL AND session_end IS NULL
+    FOR UPDATE;
+
+    IF v_owned = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User does not own this game'; 
+    END IF;
+    IF v_active > 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User is already playing a game';
+    END IF;
+
+    UPDATE user_library
+    SET session_start = NOW(), session_end = NULL
+    WHERE user_id = p_user_id AND game_id = p_game_id;
+
+    COMMIT;
+END;
+
+--stop playing #procedure--
+CREATE PROCEDURE stop_playing(IN p_user_id INT, IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    UPDATE user_library
+    SET total_playtime_minutes = total_playtime_minutes + TIMESTAMPDIFF(MINUTE, session_start, NOW()),
+        session_end = NOW()
+    WHERE user_id = p_user_id AND game_id = p_game_id
+      AND session_start IS NOT NULL AND session_end IS NULL;
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No active session for this game';
+    END IF;
+END;
+
+--show the stats on owned games--
+
+CREATE PROCEDURE get_owned_games(IN p_user_id INT)
+BEGIN
+    SELECT g.id AS game_id,
+           g.title,
+           l.total_playtime_minutes AS minutes_played,
+           l.session_start AS last_played
+    FROM user_library l
+    JOIN game g ON g.id = l.game_id
+    WHERE l.user_id = p_user_id
+    ORDER BY l.session_start IS NULL, l.session_start DESC;
+END;
+
+--add game to wishliost--
+
+CREATE PROCEDURE add_to_wishlist(IN p_user_id INT, IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    INSERT INTO wishlist (user_id, game_id, price, preference_number)
+    SELECT p_user_id, g.id, g.price,
+           (SELECT COALESCE(MAX(preference_number), 0) + 1 FROM wishlist WHERE user_id = p_user_id)
+    FROM game g
+    WHERE g.id = p_game_id
+      AND NOT EXISTS (SELECT 1 FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id)
+      AND NOT EXISTS (SELECT 1 FROM wishlist     WHERE user_id = p_user_id AND game_id = p_game_id);
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Cannot add: game not found, already owned, or already on wishlist';
+    END IF;
+END;
+
+-- wishloist as a list--
+
+CREATE PROCEDURE get_wishlist(IN p_user_id INT)
+BEGIN
+    SELECT w.preference_number,
+           g.id AS game_id,
+           g.title,
+           g.price,
+           g.release_date,
+           g.description,
+           g.header_image,
+           g.metacritic_score
+    FROM wishlist w
+    JOIN game g ON g.id = w.game_id
+    WHERE w.user_id = p_user_id
+    ORDER BY w.preference_number;
+END;
+
+--test fior this--
+UPDATE `user` SET wallet_balance = 50 WHERE id = 1;   
+
+CALL add_to_wishlist(1, 20);
+CALL add_to_wishlist(1, 30);
+CALL get_wishlist(1);                 
+
+CALL buy_game(1, 20);                 
+CALL get_wishlist(1);                
+
+CALL start_playing(1, 20);
+UPDATE user_library SET session_start = NOW() - INTERVAL 5 MINUTE WHERE user_id = 1 AND game_id = 20;
+CALL stop_playing(1, 20);
+CALL get_owned_games(1);              
+
+CALL start_playing(1, 30);            
