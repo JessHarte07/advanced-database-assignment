@@ -258,3 +258,90 @@ BEGIN
     ON DUPLICATE KEY UPDATE votes = votes + 1;
 END;
 
+
+--friend requests--
+
+CREATE PROCEDURE send_friend_request(IN p_user_id INT, IN p_target_id INT)
+BEGIN
+    DECLARE v_exists INT;
+
+    DECLARE EXIT HANDLER FOR 1062
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'A request already exists between these users, or they are already friends';
+
+    IF p_user_id = p_target_id THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You cannot send a friend request to yourself';
+    END IF;
+
+    SELECT COUNT(*) INTO v_exists FROM `user` WHERE id = p_target_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found';
+    END IF;
+
+    UPDATE friendship
+    SET requested_id = p_user_id,
+        receiving_user_id = p_target_id,
+        status = 'Pending',
+        created_at = NOW()
+    WHERE status = 'Denied'
+      AND ((requested_id = p_user_id AND receiving_user_id = p_target_id)
+        OR (requested_id = p_target_id AND receiving_user_id = p_user_id));
+
+    IF ROW_COUNT() = 0 THEN
+        INSERT INTO friendship (requested_id, receiving_user_id, status)
+        VALUES (p_user_id, p_target_id, 'Pending');
+    END IF;
+END;
+
+--accept or decline request--
+
+CREATE PROCEDURE respond_friend_request(IN p_user_id INT, IN p_requester_id INT, IN p_accept BOOLEAN)
+BEGIN
+    UPDATE friendship
+    SET status = IF(p_accept, 'Accepted', 'Denied')
+    WHERE receiving_user_id = p_user_id
+      AND requested_id = p_requester_id
+      AND status = 'Pending';
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No pending request from this user';
+    END IF;
+END;
+
+
+--#trigger to keep the friends in sync--
+
+CREATE TRIGGER trg_friendship_count
+AFTER UPDATE ON friendship
+FOR EACH ROW
+BEGIN
+    IF OLD.status <> 'Accepted' AND NEW.status = 'Accepted' THEN
+        UPDATE `user` SET friends = friends + 1
+        WHERE id IN (NEW.requested_id, NEW.receiving_user_id);
+    ELSEIF OLD.status = 'Accepted' AND NEW.status <> 'Accepted' THEN
+        UPDATE `user` SET friends = friends - 1
+        WHERE id IN (NEW.requested_id, NEW.receiving_user_id);
+    END IF;
+END;
+
+
+--each friendship store once--
+CREATE OR REPLACE VIEW v_friends AS
+SELECT requested_id AS user_id, receiving_user_id AS friend_id, created_at AS requested_on
+FROM friendship WHERE status = 'Accepted'
+UNION ALL
+SELECT receiving_user_id, requested_id, created_at
+FROM friendship WHERE status = 'Accepted';
+
+--shows the public info--
+DROP PROCEDURE IF EXISTS get_friends;
+CREATE PROCEDURE get_friends(IN p_user_id INT)
+BEGIN
+    SELECT u.id AS friend_id, u.name, u.profile_photo, v.requested_on
+    FROM v_friends v
+    JOIN `user` u ON u.id = v.friend_id
+    WHERE v.user_id = p_user_id
+    ORDER BY u.name;
+END;
+
+

@@ -96,3 +96,11 @@ ALTER TABLE user_library ADD COLUMN total_playtime_minutes INT UNSIGNED NOT NULL
 
 ALTER TABLE user_library ADD CONSTRAINT uq_library_user_game  UNIQUE (user_id, game_id);--blocks duplicate info if a game is started on two diff device at same time--
 ALTER TABLE wishlist     ADD CONSTRAINT uq_wishlist_user_game UNIQUE (user_id, game_id);
+
+ALTER TABLE friendship
+    ADD CONSTRAINT chk_no_self_friend CHECK (requested_id <> receiving_user_id);
+
+ALTER TABLE friendship
+    ADD COLUMN pair_low  INT GENERATED ALWAYS AS (LEAST(requested_id, receiving_user_id))    STORED, --this will make it so two friends are treated as one friendship instead of two seperate occasions, idk if that makes sense--
+    ADD COLUMN pair_high INT GENERATED ALWAYS AS (GREATEST(requested_id, receiving_user_id)) STORED,
+    ADD CONSTRAINT uq_friendship_pair UNIQUE (pair_low, pair_high);
