@@ -162,4 +162,99 @@ UPDATE user_library SET session_start = NOW() - INTERVAL 5 MINUTE WHERE user_id 
 CALL stop_playing(1, 20);
 CALL get_owned_games(1);              
 
-CALL start_playing(1, 30);            
+CALL start_playing(1, 30);     
+
+
+--review game procedure-- 
+
+CREATE PROCEDURE review_game(
+    IN p_user_id INT, IN p_game_id BIGINT UNSIGNED,
+    IN p_recommended TINYINT(1), IN p_text TEXT)
+BEGIN
+    DECLARE v_owned INT;
+
+    DECLARE EXIT HANDLER FOR 1062
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You have already reviewed this game';
+
+    SELECT COUNT(*) INTO v_owned
+    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id;
+
+    IF v_owned = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You must own a game to review it';
+    END IF;
+
+    INSERT INTO review (user_id, game_id, recommended, text)
+    VALUES (p_user_id, p_game_id, p_recommended, p_text);
+END;
+
+--vote on others revews--
+
+CREATE PROCEDURE vote_review(
+    IN p_user_id INT, IN p_review_id INT, IN p_helpful TINYINT(1))
+BEGIN
+    DECLARE v_author INT;
+
+    SELECT user_id INTO v_author FROM review WHERE id = p_review_id;
+
+    IF v_author IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Review not found';
+    END IF;
+    IF v_author = p_user_id THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You cannot vote on your own review';
+    END IF;
+
+    INSERT INTO review_helpful_vote (user_id, review_id, helpful)
+    VALUES (p_user_id, p_review_id, p_helpful)
+    ON DUPLICATE KEY UPDATE helpful = VALUES(helpful);
+END;
+
+--list of game reviews--
+
+
+CREATE PROCEDURE get_game_reviews(IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    SELECT r.id AS review_id,
+           u.name AS reviewer,
+           r.recommended,
+           r.text,
+           r.created_at,
+           COALESCE(v.helpful_votes, 0)   AS helpful_votes,
+           COALESCE(v.unhelpful_votes, 0) AS unhelpful_votes
+    FROM review r
+    JOIN `user` u ON u.id = r.user_id
+    LEFT JOIN (
+        SELECT review_id,
+               SUM(helpful = 1) AS helpful_votes,
+               SUM(helpful = 0) AS unhelpful_votes
+        FROM review_helpful_vote
+        GROUP BY review_id
+    ) v ON v.review_id = r.id
+    WHERE r.game_id = p_game_id
+    ORDER BY helpful_votes DESC, r.created_at DESC;
+END;
+
+--apply a tag to the game--
+
+
+CREATE PROCEDURE apply_tag(
+    IN p_user_id INT, IN p_game_id BIGINT UNSIGNED, IN p_tag_name VARCHAR(100))
+BEGIN
+    DECLARE v_tag_id BIGINT UNSIGNED;
+    DECLARE v_owned INT;
+
+    SELECT id INTO v_tag_id FROM tag WHERE name = p_tag_name;
+    SELECT COUNT(*) INTO v_owned
+    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id;
+
+    IF v_tag_id IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tag not found';
+    END IF;
+    IF v_owned = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You must own a game to tag it';
+    END IF;
+
+    INSERT INTO game_tag (game_id, tag_id, votes)
+    VALUES (p_game_id, v_tag_id, 1)
+    ON DUPLICATE KEY UPDATE votes = votes + 1;
+END;
+
