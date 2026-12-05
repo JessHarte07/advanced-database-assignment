@@ -97,6 +97,8 @@ ALTER TABLE user_library ADD COLUMN total_playtime_minutes INT UNSIGNED NOT NULL
 ALTER TABLE user_library ADD CONSTRAINT uq_library_user_game  UNIQUE (user_id, game_id);--blocks duplicate info if a game is started on two diff device at same time--
 ALTER TABLE wishlist     ADD CONSTRAINT uq_wishlist_user_game UNIQUE (user_id, game_id);
 
+ALTER TABLE review ADD CONSTRAINT uq_review_user_game UNIQUE (user_id, game_id); -- one review per user per game
+
 ALTER TABLE friendship
     ADD CONSTRAINT chk_no_self_friend CHECK (requested_id <> receiving_user_id);
 
