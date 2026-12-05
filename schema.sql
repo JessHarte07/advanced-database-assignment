@@ -110,3 +110,62 @@ ALTER TABLE game ADD FULLTEXT INDEX ft_game_title (title);
 
 --index for game tag--
 ALTER TABLE game_tag ADD INDEX idx_game_tag_tag_votes (tag_id, votes DESC);
+
+--ROLES--
+CREATE ROLE 'app_role', 'store_editor_role', 'support_role', 'dba_role';
+
+--app--
+GRANT EXECUTE ON steam.* TO 'app_role';
+GRANT SELECT ON steam.game          TO 'app_role';
+GRANT SELECT ON steam.company       TO 'app_role';
+GRANT SELECT ON steam.game_company  TO 'app_role';
+GRANT SELECT ON steam.genre         TO 'app_role';
+GRANT SELECT ON steam.game_genre    TO 'app_role';
+GRANT SELECT ON steam.tag           TO 'app_role';
+GRANT SELECT ON steam.game_tag      TO 'app_role';
+GRANT SELECT ON steam.`language`    TO 'app_role';
+GRANT SELECT ON steam.game_language TO 'app_role';
+GRANT SELECT ON steam.category      TO 'app_role';
+GRANT SELECT ON steam.game_category TO 'app_role';
+
+--store editor--
+GRANT SELECT, INSERT, UPDATE ON steam.game      TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE ON steam.company   TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE ON steam.genre     TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE ON steam.tag       TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE ON steam.`language` TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE ON steam.category  TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE, DELETE ON steam.game_company  TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE, DELETE ON steam.game_genre    TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE, DELETE ON steam.game_tag      TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE, DELETE ON steam.game_language TO 'store_editor_role';
+GRANT SELECT, INSERT, UPDATE, DELETE ON steam.game_category TO 'store_editor_role';
+
+--support--
+GRANT SELECT (id, name, email, join_date, bio, profile_photo, wallet_balance, friends)
+    ON steam.`user` TO 'support_role';
+GRANT SELECT ON steam.user_library TO 'support_role';
+GRANT SELECT ON steam.purchase     TO 'support_role';
+GRANT SELECT ON steam.game         TO 'support_role';
+
+--dba--
+GRANT ALL PRIVILEGES ON steam.* TO 'dba_role' WITH GRANT OPTION;
+
+---example users--
+
+CREATE USER 'steam_app'@'localhost'      IDENTIFIED BY 'ChangeMe_App_1!';
+CREATE USER 'editor_anna'@'localhost'    IDENTIFIED BY 'ChangeMe_Editor_1!';
+CREATE USER 'support_sam'@'localhost'    IDENTIFIED BY 'ChangeMe_Support_1!';
+CREATE USER 'dba_alex'@'localhost'       IDENTIFIED BY 'ChangeMe_Dba_1!';
+
+--gran--
+GRANT 'app_role'          TO 'steam_app'@'localhost';
+GRANT 'store_editor_role' TO 'editor_anna'@'localhost';
+GRANT 'support_role'      TO 'support_sam'@'localhost';
+GRANT 'dba_role'          TO 'dba_alex'@'localhost';
+
+--default roles--
+
+SET DEFAULT ROLE ALL TO
+    'steam_app'@'localhost', 'editor_anna'@'localhost',
+    'support_sam'@'localhost', 'dba_alex'@'localhost';
