@@ -104,3 +104,9 @@ ALTER TABLE friendship
     ADD COLUMN pair_low  INT GENERATED ALWAYS AS (LEAST(requested_id, receiving_user_id))    STORED, --this will make it so two friends are treated as one friendship instead of two seperate occasions, idk if that makes sense--
     ADD COLUMN pair_high INT GENERATED ALWAYS AS (GREATEST(requested_id, receiving_user_id)) STORED,
     ADD CONSTRAINT uq_friendship_pair UNIQUE (pair_low, pair_high);
+
+--index for game titles--
+ALTER TABLE game ADD FULLTEXT INDEX ft_game_title (title);
+
+--index for game tag--
+ALTER TABLE game_tag ADD INDEX idx_game_tag_tag_votes (tag_id, votes DESC);

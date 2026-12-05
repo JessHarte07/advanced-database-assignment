@@ -344,4 +344,43 @@ BEGIN
     ORDER BY u.name;
 END;
 
+--search feature--
 
+
+DROP PROCEDURE IF EXISTS search_games;
+CREATE PROCEDURE search_games(IN p_term VARCHAR(255))
+BEGIN
+    DECLARE v_term VARCHAR(255);
+
+    SET p_term = TRIM(p_term);
+    IF p_term IS NULL OR p_term = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Search term cannot be empty';
+    END IF;
+
+    SET v_term = REPLACE(REPLACE(REPLACE(p_term, '\\', '\\\\'), '%', '\\%'), '_', '\\_');
+
+    SELECT id AS game_id, title, price, release_date, header_image, metacritic_score
+    FROM game
+    WHERE title LIKE CONCAT('%', v_term, '%')
+    ORDER BY CASE
+                 WHEN title = p_term THEN 0
+                 WHEN title LIKE CONCAT(v_term, '%') THEN 1
+                 ELSE 2
+             END,
+             title
+    LIMIT 50;
+END;
+
+--browse top 20 for a tag--
+
+
+CREATE PROCEDURE browse_tag(IN p_tag_id BIGINT UNSIGNED)
+BEGIN
+    SELECT g.id AS game_id, g.title, g.price, g.release_date, g.header_image,
+           g.metacritic_score, gt.votes
+    FROM game_tag gt
+    JOIN game g ON g.id = gt.game_id
+    WHERE gt.tag_id = p_tag_id
+    ORDER BY gt.votes DESC, g.title
+    LIMIT 20;
+END;
