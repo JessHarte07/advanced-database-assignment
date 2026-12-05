@@ -169,3 +169,29 @@ GRANT 'dba_role'          TO 'dba_alex'@'localhost';
 SET DEFAULT ROLE ALL TO
     'steam_app'@'localhost', 'editor_anna'@'localhost',
     'support_sam'@'localhost', 'dba_alex'@'localhost';
+
+--my extra thing. its a feature that lets users set a target price for a game they want and if its discounted to that price they get an alert--
+
+ALTER TABLE wishlist ADD COLUMN target_price DECIMAL(6,2) UNSIGNED NULL;
+
+CREATE TABLE price_history (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    game_id    BIGINT UNSIGNED NOT NULL,
+    old_price  DECIMAL(6,2) UNSIGNED NOT NULL,
+    new_price  DECIMAL(6,2) UNSIGNED NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_price_history_game FOREIGN KEY (game_id) REFERENCES game(id),
+    INDEX idx_price_history_game (game_id, changed_at)
+);
+
+CREATE TABLE price_alert (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT NOT NULL,
+    game_id    BIGINT UNSIGNED NOT NULL,
+    price      DECIMAL(6,2) UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    seen       BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT fk_price_alert_user FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+    CONSTRAINT fk_price_alert_game FOREIGN KEY (game_id) REFERENCES game(id),
+    INDEX idx_price_alert_user_seen (user_id, seen, created_at)
+);

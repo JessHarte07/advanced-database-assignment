@@ -85,3 +85,17 @@ INSERT INTO purchase (user_id, game_id, price_paid, purchase_date) VALUES
 (2, 70, 9.99, '2026-11-16 13:25:00'),
 (3, 70, 9.99, '2026-11-20 22:05:00'),
 (7, 70, 9.99, '2026-11-30 11:50:00');
+
+INSERT INTO price_history (game_id, old_price, new_price, changed_at) VALUES
+(10, 14.99, 9.99, '2026-09-15 10:00:00'),
+(30, 9.99, 4.99, '2026-10-01 10:00:00'),
+(70, 12.99, 9.99, '2026-10-20 10:00:00'),
+(20, 6.99, 4.99, '2026-11-01 10:00:00');
+
+UPDATE wishlist SET target_price = 2.99 WHERE user_id = 1 AND game_id = 30;
+UPDATE wishlist SET target_price = 2.99 WHERE user_id = 3 AND game_id = 30;
+UPDATE wishlist SET target_price = 3.99 WHERE user_id = 2 AND game_id = 20;
+UPDATE wishlist SET target_price = 4.00 WHERE user_id = 5 AND game_id = 20;
+UPDATE wishlist SET target_price = 5.99 WHERE user_id = 4 AND game_id = 10;
+UPDATE wishlist SET target_price = 7.99 WHERE user_id = 6 AND game_id = 10;
+UPDATE wishlist SET target_price = 4.99 WHERE user_id = 7 AND game_id = 10;

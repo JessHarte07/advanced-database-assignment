@@ -414,3 +414,92 @@ BEGIN
     FROM game g
     WHERE g.id = p_game_id;
 END;
+
+--target price--
+
+
+DROP TRIGGER IF EXISTS trg_game_price_change;
+CREATE TRIGGER trg_game_price_change
+AFTER UPDATE ON game
+FOR EACH ROW
+BEGIN
+    IF NEW.price <> OLD.price THEN
+        INSERT INTO price_history (game_id, old_price, new_price)
+        VALUES (NEW.id, OLD.price, NEW.price);
+
+        UPDATE wishlist SET price = NEW.price WHERE game_id = NEW.id;
+
+        IF NEW.price < OLD.price THEN
+            INSERT INTO price_alert (user_id, game_id, price)
+            SELECT user_id, NEW.id, NEW.price
+            FROM wishlist
+            WHERE game_id = NEW.id
+              AND target_price IS NOT NULL
+              AND NEW.price <= target_price;
+        END IF;
+    END IF;
+END;
+
+DROP PROCEDURE IF EXISTS set_target_price;
+CREATE PROCEDURE set_target_price(
+    IN p_user_id INT, IN p_game_id BIGINT UNSIGNED, IN p_target DECIMAL(6,2))
+BEGIN
+    DECLARE v_on_wishlist INT;
+
+    SELECT COUNT(*) INTO v_on_wishlist
+    FROM wishlist WHERE user_id = p_user_id AND game_id = p_game_id;
+
+    IF v_on_wishlist = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Game is not on your wishlist';
+    END IF;
+    IF p_target < 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Target price cannot be negative';
+    END IF;
+
+    UPDATE wishlist SET target_price = p_target
+    WHERE user_id = p_user_id AND game_id = p_game_id;
+END;
+
+DROP PROCEDURE IF EXISTS get_price_alerts;
+CREATE PROCEDURE get_price_alerts(IN p_user_id INT)
+BEGIN
+    SELECT a.id AS alert_id, g.id AS game_id, g.title, a.price AS new_price, a.created_at
+    FROM price_alert a
+    JOIN game g ON g.id = a.game_id
+    WHERE a.user_id = p_user_id AND a.seen = FALSE
+    ORDER BY a.created_at DESC;
+END;
+
+DROP PROCEDURE IF EXISTS dismiss_alert;
+CREATE PROCEDURE dismiss_alert(IN p_user_id INT, IN p_alert_id INT)
+BEGIN
+    UPDATE price_alert SET seen = TRUE
+    WHERE id = p_alert_id AND user_id = p_user_id AND seen = FALSE;
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Alert not found or already dismissed';
+    END IF;
+END;
+
+
+DROP PROCEDURE IF EXISTS get_price_history;
+CREATE PROCEDURE get_price_history(IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    SELECT changed_at, old_price, new_price,
+           ROUND(100 * (new_price - old_price) / NULLIF(old_price, 0), 1) AS percent_change
+    FROM price_history
+    WHERE game_id = p_game_id
+    ORDER BY changed_at DESC;
+END;
+
+--decimal broke for get price history so i changed--
+DROP PROCEDURE IF EXISTS get_price_history;
+CREATE PROCEDURE get_price_history(IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    SELECT changed_at, old_price, new_price,
+           ROUND(100 * (CAST(new_price AS DECIMAL(7,2)) - CAST(old_price AS DECIMAL(7,2)))
+                 / NULLIF(old_price, 0), 1) AS percent_change
+    FROM price_history
+    WHERE game_id = p_game_id
+    ORDER BY changed_at DESC;
+END;
