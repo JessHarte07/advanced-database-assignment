@@ -57,15 +57,15 @@ BEGIN
         RESIGNAL;
     END;
 
-    START TRANSACTION;
+    START TRANSACTION; --this is a transaction because i want to make sure everything is done or nothing is done if theres an error--
 
-    SELECT COUNT(*) INTO v_owned
+    SELECT COUNT(*) INTO v_owned --this is to check if the user owns the game or not--
     FROM user_library
     WHERE user_id = p_user_id AND game_id = p_game_id
     FOR UPDATE;
 
-    SELECT COUNT(*) INTO v_active
-    FROM user_library
+    SELECT COUNT(*) INTO v_active --this is to check if the user is already playing a game or not--
+    FROM user_library 
     WHERE user_id = p_user_id AND session_start IS NOT NULL AND session_end IS NULL
     FOR UPDATE;
 
@@ -87,21 +87,21 @@ END;
 CREATE PROCEDURE stop_playing(IN p_user_id INT, IN p_game_id BIGINT UNSIGNED)
 BEGIN
     UPDATE user_library
-    SET total_playtime_minutes = total_playtime_minutes + TIMESTAMPDIFF(MINUTE, session_start, NOW()),
+    SET total_playtime_minutes = total_playtime_minutes + TIMESTAMPDIFF(MINUTE, session_start, NOW()), --this is to add the time played to the total playtime--
         session_end = NOW()
     WHERE user_id = p_user_id AND game_id = p_game_id
-      AND session_start IS NOT NULL AND session_end IS NULL;
+      AND session_start IS NOT NULL AND session_end IS NULL; --this is to make sure the user is actually playing the game--
 
     IF ROW_COUNT() = 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No active session for this game';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No active session for this game'; 
     END IF;
 END;
 
 --show the stats on owned games--
 
-CREATE PROCEDURE get_owned_games(IN p_user_id INT)
+CREATE PROCEDURE get_owned_games(IN p_user_id INT) 
 BEGIN
-    SELECT g.id AS game_id,
+    SELECT g.id AS game_id, --this is to show the stats on the owned games--
            g.title,
            l.total_playtime_minutes AS minutes_played,
            l.session_start AS last_played
@@ -117,11 +117,11 @@ CREATE PROCEDURE add_to_wishlist(IN p_user_id INT, IN p_game_id BIGINT UNSIGNED)
 BEGIN
     INSERT INTO wishlist (user_id, game_id, price, preference_number)
     SELECT p_user_id, g.id, g.price,
-           (SELECT COALESCE(MAX(preference_number), 0) + 1 FROM wishlist WHERE user_id = p_user_id)
+           (SELECT COALESCE(MAX(preference_number), 0) + 1 FROM wishlist WHERE user_id = p_user_id)--this is to add the game to the wishlist and set the preference number to the next available number--
     FROM game g
     WHERE g.id = p_game_id
-      AND NOT EXISTS (SELECT 1 FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id)
-      AND NOT EXISTS (SELECT 1 FROM wishlist     WHERE user_id = p_user_id AND game_id = p_game_id);
+      AND NOT EXISTS (SELECT 1 FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id) --this is to make sure the user doesnt already own the game--
+      AND NOT EXISTS (SELECT 1 FROM wishlist     WHERE user_id = p_user_id AND game_id = p_game_id);--this is to make sure the user doesnt already have the game on their wishlist--
 
     IF ROW_COUNT() = 0 THEN
         SIGNAL SQLSTATE '45000'
@@ -131,9 +131,9 @@ END;
 
 -- wishloist as a list--
 
-CREATE PROCEDURE get_wishlist(IN p_user_id INT)
+CREATE PROCEDURE get_wishlist(IN p_user_id INT) 
 BEGIN
-    SELECT w.preference_number,
+    SELECT w.preference_number, --this is to show the wishlist as a list with the preference number, game id, title, price, release date, description, header image, and metacritic score--
            g.id AS game_id,
            g.title,
            g.price,
@@ -142,9 +142,9 @@ BEGIN
            g.header_image,
            g.metacritic_score
     FROM wishlist w
-    JOIN game g ON g.id = w.game_id
-    WHERE w.user_id = p_user_id
-    ORDER BY w.preference_number;
+    JOIN game g ON g.id = w.game_id --this is to join the wishlist and game tables to get the game information--
+    WHERE w.user_id = p_user_id --this is to make sure the wishlist is for the correct user--
+    ORDER BY w.preference_number; --orders--
 END;
 
 --test fior this--
@@ -168,8 +168,8 @@ CALL start_playing(1, 30);
 --review game procedure-- 
 
 CREATE PROCEDURE review_game(
-    IN p_user_id INT, IN p_game_id BIGINT UNSIGNED,
-    IN p_recommended TINYINT(1), IN p_text TEXT)
+    IN p_user_id INT, IN p_game_id BIGINT UNSIGNED, --this is to review a game and make sure the user owns the game and has not already reviewed it--
+    IN p_recommended TINYINT(1), IN p_text TEXT) --this is to set the recommended value and the text of the review--
 BEGIN
     DECLARE v_owned INT;
 
@@ -177,7 +177,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You have already reviewed this game';
 
     SELECT COUNT(*) INTO v_owned
-    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id;
+    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id; --this is to check if the user owns the game--
 
     IF v_owned = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You must own a game to review it';
@@ -192,9 +192,9 @@ END;
 CREATE PROCEDURE vote_review(
     IN p_user_id INT, IN p_review_id INT, IN p_helpful TINYINT(1))
 BEGIN
-    DECLARE v_author INT;
+    DECLARE v_author INT; 
 
-    SELECT user_id INTO v_author FROM review WHERE id = p_review_id;
+    SELECT user_id INTO v_author FROM review WHERE id = p_review_id; --this is to get the author of the review--
 
     IF v_author IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Review not found';
@@ -203,7 +203,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You cannot vote on your own review';
     END IF;
 
-    INSERT INTO review_helpful_vote (user_id, review_id, helpful)
+    INSERT INTO review_helpful_vote (user_id, review_id, helpful) --this is to insert the vote into the review_helpful_vote table--
     VALUES (p_user_id, p_review_id, p_helpful)
     ON DUPLICATE KEY UPDATE helpful = VALUES(helpful);
 END;
@@ -213,7 +213,7 @@ END;
 
 CREATE PROCEDURE get_game_reviews(IN p_game_id BIGINT UNSIGNED)
 BEGIN
-    SELECT r.id AS review_id,
+    SELECT r.id AS review_id, --makes a list of game reviews with the review id, reviewer name, recommended value, text, created at, helpful votes, and unhelpful votes--
            u.name AS reviewer,
            r.recommended,
            r.text,
@@ -222,7 +222,7 @@ BEGIN
            COALESCE(v.unhelpful_votes, 0) AS unhelpful_votes
     FROM review r
     JOIN `user` u ON u.id = r.user_id
-    LEFT JOIN (
+    LEFT JOIN ( --this is to get the helpful and unhelpful votes for each review--
         SELECT review_id,
                SUM(helpful = 1) AS helpful_votes,
                SUM(helpful = 0) AS unhelpful_votes
@@ -242,9 +242,9 @@ BEGIN
     DECLARE v_tag_id BIGINT UNSIGNED;
     DECLARE v_owned INT;
 
-    SELECT id INTO v_tag_id FROM tag WHERE name = p_tag_name;
-    SELECT COUNT(*) INTO v_owned
-    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id;
+    SELECT id INTO v_tag_id FROM tag WHERE name = p_tag_name; --this is to get the tag id from the tag name--
+    SELECT COUNT(*) INTO v_owned  --this is to check if the user owns the game--
+    FROM user_library WHERE user_id = p_user_id AND game_id = p_game_id; --THIS IS TO CHECK IF THE USER OWNS THE GAME--
 
     IF v_tag_id IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Tag not found';
@@ -265,7 +265,7 @@ CREATE PROCEDURE send_friend_request(IN p_user_id INT, IN p_target_id INT)
 BEGIN
     DECLARE v_exists INT;
 
-    DECLARE EXIT HANDLER FOR 1062
+    DECLARE EXIT HANDLER FOR 1062 --this is to check if the friend request already exists or if they are already friends {ero 1062 is the error for duplicate entries}--
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'A request already exists between these users, or they are already friends';
 
@@ -278,7 +278,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found';
     END IF;
 
-    UPDATE friendship
+    UPDATE friendship --this is to update the friendship table to set the status to pending if the request was previously denied--
     SET requested_id = p_user_id,
         receiving_user_id = p_target_id,
         status = 'Pending',
@@ -503,3 +503,142 @@ BEGIN
     WHERE game_id = p_game_id
     ORDER BY changed_at DESC;
 END;
+
+--user creation i forgot about--
+DROP PROCEDURE IF EXISTS create_account;
+CREATE PROCEDURE create_account(
+    IN p_name VARCHAR(100), IN p_email VARCHAR(255), IN p_password_hash VARCHAR(255),
+    IN p_bio VARCHAR(500), IN p_profile_photo VARCHAR(255))
+BEGIN
+    DECLARE EXIT HANDLER FOR 1062
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'An account with this email already exists';
+
+    IF TRIM(COALESCE(p_name, '')) = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Name cannot be empty';
+    END IF;
+    IF p_email IS NULL OR p_email NOT LIKE '_%@_%._%' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid email address';
+    END IF;
+    IF TRIM(COALESCE(p_password_hash, '')) = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Password cannot be empty';
+    END IF;
+
+    INSERT INTO `user` (name, email, password, join_date, bio, profile_photo)
+    VALUES (TRIM(p_name), LOWER(TRIM(p_email)), p_password_hash, CURDATE(), p_bio, p_profile_photo);
+
+    SELECT LAST_INSERT_ID() AS new_user_id;
+END;
+
+--add funds--
+
+
+DROP PROCEDURE IF EXISTS add_funds;
+CREATE PROCEDURE add_funds(IN p_user_id INT, IN p_amount DECIMAL(10,2))
+BEGIN
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Amount must be greater than zero';
+    END IF;
+    IF p_amount > 500 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Maximum top-up is 500.00';
+    END IF;
+
+    UPDATE `user` SET wallet_balance = wallet_balance + p_amount WHERE id = p_user_id;
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found';
+    END IF;
+
+    SELECT wallet_balance FROM `user` WHERE id = p_user_id;
+END;
+
+--get profile--
+
+DROP PROCEDURE IF EXISTS get_user_profile;
+CREATE PROCEDURE get_user_profile(IN p_user_id INT)
+BEGIN
+    DECLARE v_exists INT;
+
+    SELECT COUNT(*) INTO v_exists FROM `user` WHERE id = p_user_id; --check if user exists--
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found'; --if they dont this is the thing to say that--
+    END IF;
+
+    SELECT u.id AS user_id,
+           u.name,
+           u.bio,
+           u.profile_photo,
+           u.join_date,
+           (SELECT COUNT(*) FROM user_library l WHERE l.user_id = u.id) AS games_owned, --this is the number of games owned by the user--
+           (SELECT COUNT(*) FROM friendship f --this is the number of friends the user has--
+            WHERE f.status = 'Accepted'
+              AND (f.requested_id = u.id OR f.receiving_user_id = u.id)) AS friend_count --also counts the number of friends the user has--
+    FROM `user` u
+    WHERE u.id = p_user_id;
+END;
+
+
+--delete user--
+
+
+DROP PROCEDURE IF EXISTS delete_user;
+CREATE PROCEDURE delete_user(IN p_user_id INT)
+BEGIN
+    DECLARE v_id INT;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;   --its a transaction cause i want to make sure everything is deleted or nothing is deleted if theres an error--
+
+    SELECT id INTO v_id FROM `user` WHERE id = p_user_id FOR UPDATE;
+    IF v_id IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found';
+    END IF;
+
+    UPDATE `user`
+    SET friends = friends - 1
+    WHERE id IN (SELECT receiving_user_id FROM friendship
+                 WHERE requested_id = p_user_id AND status = 'Accepted'
+                 UNION
+                 SELECT requested_id FROM friendship
+                 WHERE receiving_user_id = p_user_id AND status = 'Accepted');
+
+    DELETE FROM review_helpful_vote
+    WHERE user_id = p_user_id
+       OR review_id IN (SELECT id FROM review WHERE user_id = p_user_id);
+
+    DELETE FROM review_comment
+    WHERE user_id = p_user_id
+       OR review_id IN (SELECT id FROM review WHERE user_id = p_user_id);
+
+    DELETE FROM review       WHERE user_id = p_user_id;
+    DELETE FROM friendship   WHERE requested_id = p_user_id OR receiving_user_id = p_user_id;
+    DELETE FROM wishlist     WHERE user_id = p_user_id;
+    DELETE FROM price_alert  WHERE user_id = p_user_id;
+    DELETE FROM user_library WHERE user_id = p_user_id;
+    DELETE FROM purchase     WHERE user_id = p_user_id;
+    DELETE FROM `user`       WHERE id = p_user_id;
+
+    COMMIT;
+END;
+
+--test for those things {delete user, get profile, add funds, create account}--
+CALL create_account('Test User', 'test@example.com', 'hash123', 'Delete me', NULL);   
+CALL create_account('Dup', 'TEST@example.com', 'x', NULL, NULL);                      
+CALL add_funds(8, 20.00);                                                            
+CALL add_funds(8, -5);                                                                
+CALL buy_game(8, 20);                                                                 
+CALL review_game(8, 20, 1, 'Test review');
+CALL vote_review(1, LAST_INSERT_ID(), 1);                                             
+CALL send_friend_request(8, 1);
+CALL respond_friend_request(1, 8, 1);
+CALL get_user_profile(8);                                                             
+
+SELECT friends FROM `user` WHERE id = 1;                                              
+CALL delete_user(8);
+SELECT friends FROM `user` WHERE id = 1;                                              
+SELECT COUNT(*) FROM user_library WHERE user_id = 8;                                  
+CALL get_user_profile(8);           
