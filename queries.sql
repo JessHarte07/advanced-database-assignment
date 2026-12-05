@@ -384,3 +384,33 @@ BEGIN
     ORDER BY gt.votes DESC, g.title
     LIMIT 20;
 END;
+
+--game stats--
+
+
+CREATE PROCEDURE get_game_stats(IN p_game_id BIGINT UNSIGNED)
+BEGIN
+    DECLARE v_exists INT;
+
+    SELECT COUNT(*) INTO v_exists FROM game WHERE id = p_game_id;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Game not found';
+    END IF;
+
+    SELECT g.id AS game_id,
+           g.title,
+           (SELECT COUNT(*)
+            FROM user_library l
+            WHERE l.game_id = g.id) AS owners,
+           (SELECT ROUND(COALESCE(SUM(l.total_playtime_minutes), 0) / 60, 2)
+            FROM user_library l
+            WHERE l.game_id = g.id) AS total_hours_played,
+           (SELECT COUNT(*)
+            FROM review r
+            WHERE r.game_id = g.id) AS review_count,
+           (SELECT ROUND(100 * AVG(r.recommended), 1)
+            FROM review r
+            WHERE r.game_id = g.id) AS percent_recommended
+    FROM game g
+    WHERE g.id = p_game_id;
+END;
